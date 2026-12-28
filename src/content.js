@@ -24,11 +24,9 @@ if (typeof browser === 'undefined') {
 		delaySingleTap: false,
 		touchHoldMsec: 0,
 		toast: true,
-		toastMinStroke: 2,
 		denylist: [],
 		disableWhileZoomedIn: false,
 		disableInLandscape: false,
-		suggestNext: true,
 		confirmCloseTabs: true,
 		interval: 0,
 		pullToRefresh: '',
@@ -37,8 +35,6 @@ if (typeof browser === 'undefined') {
 	};
 	SimpleGesture.MAX_LENGTH = 9;
 	const SINGLETAP_MSEC = 200;
-	const SHOW_TOAST_DELAY = 200; // Prevent the double-tap toast from blinking.
-	const SUGGEST_OPACITY = 0.5;
 	const PULL_TO_REFRESH_DELAY = 300;
 	const VV = window.visualViewport || { isDummy: 1, offsetLeft: 0, offsetTop: 0, scale: 1, addEventListener: () => {} };
 	const vvWidth = () => VV.isDummy ? window.innerWidth : VV.width;
@@ -68,7 +64,6 @@ if (typeof browser === 'undefined') {
 	let halfWidth = 0;
 	// others
 	let iniTimestamp = 0;
-	let exData;
 	let intervalSleep = false;
 	const ACCEPT_SINGLE_TAP = -1;
 	const doubleTap = { timer: null, count: ACCEPT_SINGLE_TAP };
@@ -97,6 +92,7 @@ if (typeof browser === 'undefined') {
 	const resetGesture = () => {
 		arrows = null;
 		timeout.cancel();
+		toast.hideEdgeArrow();
 	};
 
 	const fixSize = () => {
@@ -126,18 +122,6 @@ if (typeof browser === 'undefined') {
 			let a = t.target;
 			while (a && !a.href) a = a.parentNode;
 			if (a?.href) return a;
-		}
-	};
-
-	const gestureName = async g => {
-		if (!g) {
-			return '';
-		} else if (g[0] === '$') {
-			await loadExData(!exData);
-			const custom = exData.customGestureList.find(c => c.id === g)
-			return custom ? custom.title : ''; // for old ini-data.
-		} else {
-			return getMessage(g);
 		}
 	};
 
@@ -252,11 +236,10 @@ if (typeof browser === 'undefined') {
 		reset() {
 			restartTimer(touchHold, SimpleGesture.ini.touchHoldMsec);
 		},
-		async onTimer(e = {}) {
+		onTimer(e = {}) {
 			if (!arrows) return;
 			arrows.push('H');
 			executeEvent(SimpleGesture.onInput, e);
-			if (SimpleGesture.ini.toast) await toast.showGesture(false);
 			if (!handleGesture(e)) return;
 			resetGesture();
 		},
@@ -291,7 +274,6 @@ if (typeof browser === 'undefined') {
 		touches = e?.touches || [e];
 		restartTimers();
 		if (executeEvent(!arrows[0] ? SimpleGesture.onStart : SimpleGesture.onInput, e)) return;
-		if (arrows[0] === 'W' && SimpleGesture.ini.toast) toast.showGestureDelay();
 		if (SimpleGesture.ini.pullToRefresh) {
 			pullToRefresh.isEnabled = pullToRefresh.start()
 		}
@@ -322,7 +304,7 @@ if (typeof browser === 'undefined') {
 		if (pullToRefresh.isEnabled) {
 			pullToRefresh.move()
 		}
-		if (SimpleGesture.ini.toast) toast.showGesture();
+		if (SimpleGesture.ini.toast) toast.showEdgeSwipeHint();
 	};
 
 	const onTouchEnd = e => {
@@ -330,6 +312,7 @@ if (typeof browser === 'undefined') {
 			touchEndTime = Date.now();
 			timeout.cancel();
 			toast.hide();
+			toast.hideEdgeArrow();
 			if (handleGesture(e)) {
 				e.stopPropagation();
 				e.cancelable && e.preventDefault();
@@ -563,11 +546,6 @@ if (typeof browser === 'undefined') {
 			}
 			return true;
 		},
-		toast() {
-			const label = document.createElement('DIV');
-			label.textContent = getMessage('pullToRefresh');
-			return label;
-		},
 		hide() {},
 	};
 
@@ -602,7 +580,8 @@ if (typeof browser === 'undefined') {
 
 	const toast = {
 		div: null, main: null, sub: null, svg: {},
-		timer: null, hideTimer: null,
+		edgeDiv: null, edgeArrow: null, edgeSide: '',
+		hideTimer: null,
 		isVisible: false,
 		makeSvgs() {
 			if (toast.svg.U) return;
@@ -718,7 +697,6 @@ if (typeof browser === 'undefined') {
 			pullToRefresh.hide();
 			if (!toast.div) return;
 			if (!toast.isVisible) return;
-			clearTimeout(toast.timer);
 			clearTimeout(toast.hideTimer);
 			if (delay) {
 				toast.hideTimer = setTimeout(toast.hide, delay);
@@ -727,95 +705,81 @@ if (typeof browser === 'undefined') {
 			toast.isVisible = false;
 			requestAnimationFrame(() => { toast.div.style.opacity = '0'; });
 		},
-		async showGesture(isHide = true) {
-			clearTimeout(toast.timer);
-			if (await toast.setCurrentGesture()) {
-				toast.show();
-			} else if (isHide){
-				toast.hide();
-			}
+		showEdgeSwipeHint() {
+			if (!SimpleGesture.ini.toast || !arrows?.length) return;
+			const side = startPosition === 'L:' && arrows[0] === 'R'
+				? 'L'
+				: startPosition === 'R:' && arrows[0] === 'L'
+					? 'R'
+					: '';
+			if (side) toast.showEdgeArrow(side);
 		},
-		showGestureDelay() {
-			restartTimer(toast, SHOW_TOAST_DELAY);
+		showEdgeArrow(side) {
+			toast.setupEdgeArrow();
+			if (toast.edgeSide === side) return;
+			toast.edgeSide = side;
+			toast.edgeArrow.style.color = SimpleGesture.ini.toastForeground || '#ffffff';
+			toast.edgeArrow.style.background = SimpleGesture.ini.toastBackground || '#21a1de99';
+			toast.edgeArrow.style.left = side === 'L' ? '0' : 'auto';
+			toast.edgeArrow.style.right = side === 'R' ? '0' : 'auto';
+			toast.edgeArrow.style.borderRadius = side === 'L'
+				? '0 2rem 2rem 0'
+				: '2rem 0 0 2rem';
+			const direction = side === 'L' ? 'R' : 'L';
+			toast.edgeArrow.replaceChildren(toast.svg[direction].cloneNode(true));
+			toast.edgeArrow.firstChild.style.height = '1.5rem';
+			toast.edgeArrow.firstChild.style.width = '1.5rem';
+			toast.edgeArrow.style.transition = 'none';
+			toast.edgeArrow.style.transform = side === 'L'
+				? 'translate(-100%, -50%)'
+				: 'translate(100%, -50%)';
+			void toast.edgeArrow.offsetWidth;
+			toast.edgeArrow.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+			requestAnimationFrame(() => {
+				toast.edgeArrow.style.transform = 'translate(0, -50%)';
+			});
 		},
-		onTimer() { toast.showGesture(); },
-		async setCurrentGesture() {
-			const input = toInput(fingers, arrows);
-			const inputHold = input + '-H';
-			const g = findCmd(startPosition, input);
-			const gh = findCmd(startPosition, inputHold);
-			if (!isGestureEnabled &&
-				g?.cmd !== 'disableGesture' &&
-				gh?.cmd !== 'disableGesture'
-			) {
-				return false;
-			}
-			let list = {};
-			if (
-				SimpleGesture.ini.suggestNext &&
-				arrows[SimpleGesture.ini.toastMinStroke - 1]
-			) {
-				list = SimpleGesture.ini.gestures;
-			} else {
-				if (g) list[g.s + input] = g.cmd;
-				if (gh) list[gh.s + inputHold] = gh.cmd;
-			}
-			const s = await suggestGestures(list, g?.cmd, input);
-			if (
-				pullToRefresh.isEnabled &&
-				SimpleGesture.ini.pullToRefresh === 'text'
-			) {
-				s.elms.unshift(pullToRefresh.toast());
-			}
-			if (!s.elms[0]) {
-				return false;
-			}
-			toast.setup();
-			toast.setText(toast.sub, SimpleGesture.getAddnlText(s.s, fingers));
-			const f = document.createDocumentFragment();
-			for (const e of s.elms) {
-				f.appendChild(e);
-			}
-			toast.main.replaceChildren(f);
-			return true;
+		setupEdgeArrow() {
+			if (toast.edgeArrow) return;
+			toast.makeSvgs();
+			toast.edgeDiv = document.createElement('DIV');
+			toast.edgeDiv.style.cssText = `
+				all: initial;
+				inset: 0;
+				pointer-events: none;
+				position: fixed;
+				z-index: 2147483647;
+			`;
+			toast.edgeDiv.setAttribute('aria-hidden', 'true');
+			toast.edgeArrow = document.createElement('DIV');
+			toast.edgeArrow.style.cssText = `
+				align-items: center;
+				backdrop-filter: blur(.2rem);
+				box-sizing: border-box;
+				display: flex;
+				height: 4rem;
+				justify-content: center;
+				position: absolute;
+				box-shadow: 0 0 .4rem #0005;
+				top: 50%;
+				transition: transform .22s cubic-bezier(.2,.8,.2,1);
+				width: 2.75rem;
+			`;
+			const shadow = toast.edgeDiv.attachShadow({ mode: 'open' });
+			shadow.appendChild(toast.edgeArrow);
+			document.body.appendChild(toast.edgeDiv);
+		},
+		hideEdgeArrow() {
+			if (!toast.edgeArrow || !toast.edgeSide) return;
+			const side = toast.edgeSide;
+			toast.edgeSide = '';
+			toast.edgeArrow.style.transform = side === 'L'
+				? 'translate(-100%, -50%)'
+				: 'translate(100%, -50%)';
 		},
 		setText(e, t) {
 			e.replaceChildren(document.createTextNode(t));
 		},
-	};
-
-	const suggestGestures = async (list, cmd, input) => {
-		const elms = [];
-		let s = '';
-		if (!list) return { elms, s };
-		const withS = startPosition + input;
-		for (const [k, v] of Object.entries(list)) {
-			if (!v) continue;
-			if (startPosition && k.startsWith(withS)) {
-				s = startPosition;
-			} else if (!k.startsWith(input)) {
-				continue;
-			}
-			if (startPosition && list[startPosition + k]) continue;
-			const name = await gestureName(v);
-			if (!name) continue; // for old ini-data.
-			// create element
-			const label = document.createElement('DIV');
-			SimpleGesture.drawArrows(k.replace(/^.:/, '').split('-'), label);
-			let i = arrows.length + 1;
-			for (const a of label.childNodes) {
-				if (0 < --i) {
-					continue;
-				}
-				a.style.opacity = SUGGEST_OPACITY;
-			}
-			const text = document.createElement('SPAN');
-			text.style.opacity = v === cmd ? 1 : SUGGEST_OPACITY;
-			text.textContent = name
-			label.appendChild(text);
-			elms.push(label);
-		}
-		return { elms, s };
 	};
 
 	// uncommon modules ---
@@ -838,11 +802,6 @@ if (typeof browser === 'undefined') {
 		}
 	};
 
-	const loadExData = async b => {
-		if (!b) return;
-		exData = (await browser.storage.local.get('simple_gesture_exdata')).simple_gesture_exdata || { customGestureList: []};
-	};
-
 	SimpleGesture.loadIni = async timestamp => {
 		if (timestamp && timestamp === iniTimestamp) return;
 		iniTimestamp = timestamp;
@@ -850,7 +809,6 @@ if (typeof browser === 'undefined') {
 		if (res?.simple_gesture) {
 			Object.assign(SimpleGesture.ini, res.simple_gesture);
 		}
-		loadExData(exData);
 		lastInnerWidth = 0; // for recalucrate stroke size on touchstart.
 		if (SimpleGesture.isDelaySingleTap()) {
 			addEventListener('click', waitForDoubleTap, true);

@@ -212,13 +212,13 @@
 		"message": "点按"
 	},
 	"displayCommand": {
-		"message": "显示命令"
+		"message": "显示边缘滑动箭头"
 	},
 	"toastForeground": {
-		"message": "前景色"
+		"message": "箭头颜色"
 	},
 	"toastBackground": {
-		"message": "背景颜色"
+		"message": "箭头背景色"
 	},
 	"suggestNext": {
 		"message": "显示下一步所有可能的操作"

@@ -212,13 +212,13 @@
 		"message": "langes Drücken"
 	},
 	"displayCommand": {
-		"message": "Befehl anzeigen"
+		"message": "Pfeile für Wischgesten vom Rand anzeigen"
 	},
 	"toastForeground": {
-		"message": "Vordergrundfarbe"
+		"message": "Pfeilfarbe"
 	},
 	"toastBackground": {
-		"message": "Hintergrundfarbe"
+		"message": "Pfeilhintergrund"
 	},
 	"suggestNext": {
 		"message": "Als nächstes alle möglichen Aktionen anzeigen"

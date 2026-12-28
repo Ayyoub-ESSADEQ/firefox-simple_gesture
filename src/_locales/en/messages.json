@@ -212,13 +212,13 @@
 		"message": "Touch & hold"
 	},
 	"displayCommand": {
-		"message": "Display Command"
+		"message": "Show edge swipe arrows"
 	},
 	"toastForeground": {
-		"message": "Foreground"
+		"message": "Arrow color"
 	},
 	"toastBackground": {
-		"message": "Background"
+		"message": "Arrow background"
 	},
 	"suggestNext": {
 		"message": "Show next all possible actions"
