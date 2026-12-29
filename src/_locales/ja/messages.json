@@ -212,13 +212,13 @@
 		"message": "ロングタップ"
 	},
 	"displayCommand": {
-		"message": "コマンドを表示する"
+		"message": "端からのスワイプ時に矢印を表示"
 	},
 	"toastForeground": {
-		"message": "文字色"
+		"message": "矢印の色"
 	},
 	"toastBackground": {
-		"message": "背景色"
+		"message": "矢印の背景"
 	},
 	"suggestNext": {
 		"message": "入力中に候補を表示する"

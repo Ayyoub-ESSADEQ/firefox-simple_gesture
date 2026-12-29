@@ -9,7 +9,6 @@ const INSTEAD_OF_EMPTY = {
 	defaultTitle: 'Custom Gesture',
 	toastForeground: '#ffffff',
 	toastBackground: '#21a1de99',
-	toastMinStroke: 2,
 	interval: 0,
 	touchHoldMsec: 0,
 	edgeWidth: 0.1,
